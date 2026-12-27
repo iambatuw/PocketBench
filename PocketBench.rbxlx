@@ -1,0 +1,794 @@
+<roblox version="4">
+  <Item class="ReplicatedStorage" referent="0">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="ModuleScript" referent="1">
+      <Properties>
+        <string name="Name">Orders</string>
+        <string name="Source"><![CDATA[local O = {}
+O.jobs = {
+ {"Mina","Cracked screen","Display","Aster 5",95,"I dropped it on the stairs. Can you fix the glass?"},
+ {"Leo","Battery drain","Battery","Finch Mini",110,"It dies before lunch, even on a full charge."},
+ {"June","Loose charging port","USB port","Aster 5",135,"It only charges if I hold the cable sideways.",true},
+ {"Kai","Broken notch camera","Front camera","Luma Air",125,"My selfies have a purple streak."},
+ {"Bea","Bent housing","Housing","Finch Mini",155,"The back popped open after a fall."},
+ {"Otis","Silent speaker","Speaker","Luma Air",145,"I keep missing calls. The ringer is silent."},
+ {"Nia","Stuck power key","Power flex","Aster 5",160,"The power button stopped clicking.",true},
+}
+O.items = {
+ {"Heat gun",150,"Warm each strip 40% faster"},
+ {"Storefront",350,"Level 3  /  Earn $30 more per job"},
+ {"Display shelves",165,"Sell cases for $15 per pickup"},
+ {"Task lights",190,"Earn 10 extra XP per repair"},
+ {"Assistant",300,"Handles screws and sends texts"},
+ {"Buddy egg",120,"Hatch a bench cat  /  +$10 per job"},
+ {"Precision driver",110,"Remove screws in pairs"},
+}
+function O.fresh()
+ return {cash=0,xp=0,count=0,owned=table.create(#O.items,false),stage="Home",done={},step=1}
+end
+function O.level(s) return 1+math.floor(s.xp/100) end
+function O.job(s) return O.jobs[s.count%#O.jobs+1] end
+function O.pay(s)
+ local b=s.owned
+ return O.job(s)[5]+(b[2] and 30 or 0)+(b[3] and 15 or 0)+(b[6] and 10 or 0)
+end
+function O.steps(s)
+ local j=O.job(s)
+ local steps={{"Heat",14},{"Lift",1}}
+ if not s.owned[5] then table.insert(steps,{"Unscrew",4}) end
+ table.insert(steps,{"Disconnect",1})
+ if j[3]=="Housing" then table.insert(steps,{"Transfer",3}) end
+ if j[7] then table.insert(steps,{"Desolder",3}) end
+ table.insert(steps,{"Replace",1})
+ if j[7] then table.insert(steps,{"Solder",3}) end
+ table.insert(steps,{"Reconnect",1})
+ if not s.owned[5] then table.insert(steps,{"Tighten",4}) end
+ table.insert(steps,{"Seal",4})
+ table.insert(steps,{"Test",1})
+ return steps
+end
+function O.buyable(s,i)
+ return O.items[i] and not s.owned[i] and s.cash>=O.items[i][2] and (i~=2 or O.level(s)>=3) and (i<3 or i>5 or s.owned[2])
+end
+local nextStage={Home="Arriving",Dropoff="Repair",Ready="Returning"}
+function O.act(s,cmd,i)
+ if cmd=="buy" and s.stage=="Home" and type(i)=="number" and O.buyable(s,i) then
+  s.cash-=O.items[i][2]
+  s.owned[i]=true
+ elseif cmd=="next" and nextStage[s.stage] then s.stage=nextStage[s.stage]
+ elseif cmd=="arrive" and (s.stage=="Arriving" or s.stage=="Returning") then
+  s.stage=if s.stage=="Arriving" then "Dropoff" else "Collect"
+ elseif cmd=="next" and s.stage=="Collect" then
+  s.cash+=O.pay(s)
+  s.xp+=s.owned[4] and 60 or 50
+  s.count+=1
+  s.stage="Home"
+ elseif cmd=="hit" and s.stage=="Repair" and type(i)=="number" then
+  local steps=O.steps(s)
+  local name,n=unpack(steps[s.step])
+  if not (i>=1 and i<=n and i%1==0) or table.find(s.done,i) then return false end
+  table.insert(s.done,i)
+  if (name=="Unscrew" or name=="Tighten") and s.owned[7] then table.insert(s.done,(i-1+2)%4+1) end
+  if #s.done>=n then
+   s.done={}
+   s.step+=1
+   if s.step>#steps then
+    s.step=1
+    s.stage=s.owned[5] and "Returning" or "Ready"
+   end
+  end
+ else return false end
+ return true
+end
+return O
+
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="2">
+      <Properties>
+        <string name="Name">Workshop</string>
+        <string name="Source"><![CDATA[local W={}
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local function rgb(x) return Color3.fromHex(x) end
+local ink,white,teal,orange,gold,wood,green="253047","fff2cc","148684","fb603c","ffbb32","c47749","68bd60"
+local colors={orange,gold,"78ccec",green,"c199ed",teal}
+local function animate(o,t,props)
+ game:GetService("TweenService"):Create(o,TweenInfo.new(t,Enum.EasingStyle.Sine),props):Play()
+end
+function W.camera()
+ local c=workspace.CurrentCamera
+ c.CameraType=Enum.CameraType.Scriptable
+ c.FieldOfView=36
+ c.CFrame=CFrame.lookAt(V(0,108.1,16),V(0,103,-1))
+ c.Focus=C(0,103,-1)
+end
+function W.build(b,order)
+ local old=workspace:FindFirstChild("PocketBench")
+ if old then old:Destroy() end
+ local light=game:GetService("Lighting")
+ light.Ambient=rgb("9690aa")
+ light.OutdoorAmbient=rgb("b5afbf")
+ light.ClockTime=14
+ local root=Instance.new("Model")
+ root.Name="PocketBench"
+ local shop=b[2]
+ local parent=root
+ local function box(name,x,y,z,w,h,d,col,rot,shape)
+  local p=Instance.new("Part")
+  p.Name=name
+  p.Anchored=true
+  p.CanCollide=false
+  p.Size=V(w,h,d)
+  p.CFrame=C(x,y+100,z)*(rot or C())
+  p.Color=rgb(col)
+  p.Material=Enum.Material.SmoothPlastic
+  if shape then p.Shape=shape end
+  p.Parent=parent
+  return p
+ end
+ local function ball(x,y,z,w,h,d,col,r)
+  local p=box("Round",x,y,z,w,h,d,col,r) local m=Instance.new("SpecialMesh",p) m.MeshType=Enum.MeshType.Sphere return p
+ end
+ local function cyl(x,y,z,w,h,col,r)
+  return box("Cylinder",x,y,z,h,w,w,col,r or A(0,0,math.pi/2),Enum.PartType.Cylinder)
+ end
+ local function label(part,str,col)
+  local gui=Instance.new("SurfaceGui")
+  gui.Face=Enum.NormalId.Back
+  gui.CanvasSize=Vector2.new(520,520*part.Size.Y/part.Size.X)
+  gui.Parent=part
+  local t=Instance.new("TextLabel")
+  t.Size=UDim2.fromScale(.94,.86)
+  t.Position=UDim2.fromScale(.03,.07)
+  t.Text=str
+  t.Font=Enum.Font.GothamBlack
+  t.TextScaled=true
+  t.TextColor3=rgb(col)
+  t.BackgroundTransparency=1
+  t.Parent=gui
+ end
+ local function plant(x,y,z,k)
+  cyl(x,y+.34*k,z,.86*k,.68*k,orange)
+  cyl(x,y+.65*k,z,.97*k,.16*k,"ff9762")
+  cyl(x,y+.74*k,z,.8*k,.03*k,ink)
+  for i=-2,2 do ball(x+i*.21*k,y+1.13*k,z+i%2*.14*k,.38*k,(1.38-math.abs(i)*.19)*k,.32*k,i%2==0 and green or "237759",A(0,0,-i*.51)) end
+ end
+ -- Surrounding room and sunlit street
+ for i=-13,13 do box("Floor",i*1.45,-.12,0,1.44,.24,25,i%2==0 and "e4a567" or "edb574") end
+ box("Wall",-6,5,-5,18,12,.34,shop and "15655f" or "63bfaf")
+ box("Wall",13,5,-5,11,12,.34,"63bfaf")
+ box("Lintel",5.25,10,-5,4.5,4,.35,teal)
+ box("Sky",0,6,-12,55,22,.2,"9adaff")
+ for i=-4,5 do
+  local h=4+(i*7)%5
+  box("Town",i*3,h/2,-10,2.94,h,1,i%2==0 and "f7a78b" or "e4c7a1")
+  for j=1,3 do for k=-1,1 do box("Window",i*3+k*.83,h-j*1.6+.5,-9.48,.54,.9,.1,"548fa2") end end
+  ball(i*3,2,-7,4,3,3,green)
+ end
+ for _,x in {3,7.5} do box("Door frame",x,4,-4.8,.33,8,.6,white) end
+ for i=0,8 do box("Canopy",3.15+i*.53,7.65,-4.39,.53,.73,1.5,i%2==0 and orange or white,A(.15,0,0)) end
+ box("Wainscot",-6,1.3,-4.76,18,2.6,.22,teal)
+ box("Trim",-6,2.62,-4.62,18,.15,.22,white)
+ box("Rug",5,.03,-2,4,.05,4,orange)
+ for i=-1,1 do box("Stripe",5,.07,-2+i*1.5,3.9,.03,.11,gold) end
+ if not b[3] then plant(8,0,-2,2.2) end
+ -- Tools and storage
+ box("Peg frame",-.3,5.15,-4.51,5.65,3.96,.26,white)
+ box("Board",-.3,5.15,-4.32,5.4,3.7,.19,"b4673d")
+ for i=-7,7 do for j=-4,4 do cyl(-.3+i*.35,5.15+j*.385,-4.21,.085,.03,"78402e",A(0,math.pi/2,0)) end end
+ for i=1,6 do
+  local x=-3+i*.42
+  cyl(x,4.75,-4,.09,1.45,ink)
+  cyl(x,5.34,-4,.25,.81,colors[i])
+  cyl(x,5.04,-4,.27,.12,white)
+ end
+ for i=1,3 do
+  local x=.1+i*.57
+  box("Parts bin",x,4.3,-3.99,.52,.47,.54,colors[i])
+  box("Tag",x,4.3,-3.71,.27,.14,.03,white)
+ end
+ label(box("Sign",1.06,5.9,-4,2.26,.95,.25,ink),"FIX IT",gold)
+ box("Shelf",-5.86,5.4,-4,4.52,.22,1.4,wood)
+ plant(-4.6,5.51,-4,.85)
+ for i=1,5 do box("Manual",-5.35-i*.34,6.12,-4,.31,1.19+i%2*.18,.81,colors[i]) end
+ if shop then
+  label(box("Shop sign",-.5,8,-4.4,7,1.15,.33,ink),"POCKET BENCH",white)
+  box("Counter",5,1.3,-.4,4,2.6,1.5,teal)
+  box("Countertop",5,2.7,-.4,4.14,.23,1.65,white)
+ end
+ if b[3] then
+  for j=1,3 do
+   box("Rack",8.95,j*1.5,-1,2.85,.14,1.2,white)
+   for i=1,4 do box("Cases",7.48+i*.57,j*1.5+.53,-1,.5,.91,.2,colors[i+j-1],A(-.15,0,0)) end
+  end
+ end
+ if b[4] then
+  for _,x in {-3,2} do
+   local p=box("LED",x,7,-3,3,.14,.53,white)
+   p.Material=Enum.Material.Neon
+   local l=Instance.new("PointLight",p) l.Range=9 l.Brightness=1.35
+  end
+ end
+ -- Workbench
+ for _,x in {-6,2} do box("Leg",x,1.36,1,1,2.72,3.8,ink) end
+ box("Desk",-2,2.85,1,10.4,.43,4.8,wood)
+ box("Veneer",-2,3.08,1,10.48,.14,4.86,"ffbe75")
+ box("Mat",-.7,3.18,1.42,4.95,.06,3.36,teal)
+ for i=1,6 do box("Tray",-3.25+i*.61,3.22,.13,.52,.03,.4,"135863") end
+ for i=1,2 do
+  cyl(1+i*.26,3.32,1.64,.18,1.2,i==1 and gold or orange,A(0,math.pi/2,0))
+  cyl(1+i*.26,3.32,.75,.07,.61,ink,A(0,math.pi/2,0))
+ end
+ box("Monitor base",-5,3.22,0,1.72,.15,1,ink)
+ box("Stand",-5,3.79,0,.35,1.3,.32,ink)
+ box("Computer",-5,4.68,0,3.53,2.22,.36,white)
+ local screen=box("Screen",-5,4.68,.19,3.25,1.94,.04,ink)
+ label(screen,"pocket\nbench",gold)
+ box("Keyboard",-5,3.23,1.78,2.45,.15,.89,white)
+ for i=-5,5 do for j=-1,1 do box("Key",-5+i*.211,3.33,1.78+j*.24,.186,.07,.21,i==5 and orange or "9ea6b8") end end
+ ball(-3.53,3.27,1.84,.43,.28,.66,white)
+ plant(2.52,3.15,.07,.96)
+ local phone=box("Phone",-.79,3.31,1.59,1.08,.17,2.01,ink,A(0,-.16,0))
+ local glass=box("Glass",-.79,3.404,1.59,.96,.03,1.86,"76dddf",A(0,-.16,0))
+ local deskPhone=phone.CFrame
+ local function person(name,x,z,col)
+  parent=Instance.new("Model",root) parent.Name=name
+  local skin=order%2==0 and "ffbe8b" or "b56d4e"
+  for _,i in {-1,1} do
+   box("Jeans",x+i*.42,.97,z,.72,1.65,.79,ink)
+   box("Shoes",x+i*.42,.26,z+.16,.79,.5,1.17,white)
+   box("Sleeve",x+i*1.1,2.7,z,.54,1.3,.87,col,A(0,0,i*.12))
+   ball(x+i*1.2,2.04,z,.58,.62,.7,skin).Name="Hand"
+  end
+  box("Sweater",x,2.54,z,1.74,1.92,1.06,col)
+  box("Pocket",x,2.27,z+.55,1,.39,.1,white)
+  cyl(x,4.26,z,1.79,1.58,skin)
+  for _,i in {-1,1} do ball(x+i*.34,4.29,z+.84,.13,.22,.13,ink) end
+  for _,i in {-1,1} do box("Smile",x+i*.07,4,z+.89,.16,.045,.06,ink,A(0,0,i*.34)) end
+  cyl(x,4.98,z,1.94,.54,"4e3030")
+  cyl(x,5.33,z,2,.39,col)
+  box("Peak",x,5.17,z+.8,1.8,.14,1.08,col)
+  local m=parent parent=root return m
+ end
+ if b[5] then person("Assistant",-8.2,-.5,teal) end
+ if b[6] then
+  ball(2.42,3.69,2,1.1,1.09,1,gold)
+  for _,i in {-1,1} do
+   box("Ear",2.42+i*.34,4.11,2,.32,.32,.27,gold,A(0,0,.79))
+   ball(2.42+i*.21,3.72,2.46,.1,.17,.11,ink)
+  end
+  ball(2.42,3.59,2.5,.14,.09,.08,orange)
+ end
+ local npc=person("Guest",5,-2.18,colors[order%6+1])
+ local goal=npc:GetPivot()
+ local limbs={}
+ for _,p in npc:GetChildren() do
+  local arm=p.Name=="Hand" or p.Name=="Sleeve"
+  if arm or p.Name=="Jeans" or p.Name=="Shoes" then
+   local joint=C(p.Position.X,arm and 103.3 or 101.76,-2.18)
+   table.insert(limbs,{p,goal:ToObjectSpace(joint),joint:ToObjectSpace(p.CFrame),math.sign(p.Position.X-5)*(arm and -1 or 1)})
+  end
+ end
+ npc:PivotTo(goal+CFrame.new(0,-25,0).Position)
+ root.Parent=workspace
+ return function(stage)
+  if stage=="Home" or stage=="Arriving" or stage=="Dropoff" or stage=="Repair" then
+   local target=if stage=="Repair" then deskPhone elseif stage=="Dropoff" or stage=="Home" then C(4,103.05,-.95)*A(.45,0,0) else C(4,76,0)
+   if stage=="Home" or stage=="Repair" then
+    animate(phone,.32,{CFrame=target})
+    animate(glass,.32,{CFrame=target*C(0,.094,0)})
+   else
+    phone.CFrame=target glass.CFrame=target*C(0,.094,0)
+   end
+  end
+  local arriving=stage=="Arriving" or stage=="Returning"
+  local leaving=stage=="Repair" or stage=="Home"
+  if not arriving and not leaving then return end
+  local start=os.clock()
+  local stop=if leaving then 1.1 else 2.3
+  task.spawn(function()
+   while root.Parent do
+    local t=math.min((os.clock()-start)/stop,1)
+    local u=if leaving then t else 1-t
+    npc:PivotTo(goal*C(0,.16*math.abs(math.sin(t*math.pi*6)),-6*u)*A(0,leaving and math.pi or 0,.05*math.sin(t*math.pi*6)))
+    local walk=math.sin(t*math.pi*6)*.45
+    for _,limb in limbs do
+     limb[1].CFrame=npc:GetPivot()*limb[2]*A(walk*limb[4],0,0)*limb[3]
+    end
+    if stage=="Home" or stage=="Arriving" then
+     local hand=npc:GetPivot()*C(-1,.25,1.05)*A(.7,0,0)
+     phone.CFrame=hand glass.CFrame=hand*C(0,.094,0)
+    end
+    if t>=1 then break end
+    task.wait()
+   end
+   if leaving and npc.Parent then npc:PivotTo(goal*C(0,-25,0)) end
+   if stage=="Home" and root.Parent then phone.CFrame=C(0,75,0) glass.CFrame=C(0,75,0) end
+  end)
+ end
+end
+return W
+]]></string>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="3">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="4">
+      <Properties>
+        <string name="Name">Service</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[local rs=game:GetService("ReplicatedStorage")
+local players=game:GetService("Players")
+local O=require(rs.Orders)
+local store=not game:GetService("RunService"):IsStudio() and game:GetService("DataStoreService"):GetDataStore("PocketBench1")
+local sessions={}
+local remote=Instance.new("RemoteEvent")
+remote.Name="Bench"
+local function save(p)
+ local a=sessions[p]
+ if not store or not a or not a.state then return end
+ while a.busy do task.wait() end
+ if not a.dirty then return end
+ a.busy=true
+ a.dirty=false
+ local s=a.state
+ local list={}
+ for i,v in s.owned do if v then table.insert(list,i) end end
+ local data={xp=s.xp,cash=s.cash,count=s.count,items=list}
+ local ok,err=pcall(function()
+  store:UpdateAsync("user_"..p.UserId,function(old)
+   if old and old.count>data.count then return nil end
+   return data
+  end)
+ end)
+ if not ok then warn(err) a.dirty=true end
+ a.busy=false
+end
+remote.OnServerEvent:Connect(function(p,cmd,i,revision)
+ local a=sessions[p]
+ if cmd=="sync" and not a then
+  a={last=0}
+  sessions[p]=a
+  local s=O.fresh()
+  if store then
+   local ok,data=pcall(function() return store:GetAsync("user_"..p.UserId) end)
+   if not ok then p:Kick("Could not load your workshop. Please reconnect.") return end
+   if data then
+    s.cash,s.count,s.xp=data.cash,data.count,data.xp
+    for _,id in data.items do s.owned[id]=true end
+   end
+  end
+  s.rev=0
+  a.state=s
+ end
+ if not a or not a.state then return end
+ local s=a.state
+ if cmd=="sync" then remote:FireClient(p,s) return end
+ if revision~=s.rev or (cmd~="hit" and cmd~="next" and cmd~="buy") then return end
+ if os.clock()-a.last<0.045 then remote:FireClient(p,s) return end
+ if not O.act(s,cmd,i) then remote:FireClient(p,s) return end
+ a.last=os.clock()
+ s.rev+=1
+ remote:FireClient(p,s)
+ if s.stage=="Home" then a.dirty=true task.spawn(save,p) end
+ if s.stage=="Returning" or s.stage=="Arriving" then
+  task.delay(2.4,function()
+   if sessions[p]==a and O.act(s,"arrive") then s.rev+=1 remote:FireClient(p,s) end
+  end)
+ end
+end)
+remote.Parent=rs
+players.PlayerRemoving:Connect(function(p) save(p) sessions[p]=nil end)
+game:BindToClose(function()
+ local pending=0
+ for p in sessions do pending+=1 task.spawn(function() save(p) pending-=1 end) end
+ while pending>0 do task.wait() end
+end)
+
+]]></string>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterGui" referent="5">
+    <Properties>
+      <string name="Name">StarterGui</string>
+      <token name="ScreenOrientation">2</token>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="6">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+      <token name="DevComputerMovementMode">3</token>
+      <token name="DevTouchMovementMode">5</token>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="7">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="8">
+        <Properties>
+          <string name="Name">Pocket</string>
+          <string name="Source"><![CDATA[local rs=game:GetService("ReplicatedStorage")
+local pl=game.Players.LocalPlayer
+local remote=rs:WaitForChild("Bench")
+local O=require(rs:WaitForChild("Orders"))
+local W=require(rs:WaitForChild("Workshop"))
+local run=game:GetService("RunService")
+local input=game:GetService("UserInputService")
+local tween=game:GetService("TweenService")
+local P=UDim2.fromOffset
+local ink,paper,yellow,teal,mint,red,grey="18243b","fff5dc","ffc143","076e71","78efd0","ff784d","496078"
+pcall(function() game.StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false) end)
+local gui=Instance.new("ScreenGui")
+gui.Name="PocketBench"
+gui.ResetOnSpawn=false
+gui.Parent=pl:WaitForChild("PlayerGui")
+local function tint(c) return Color3.fromHex(c) end
+local function move(o,d,props,style)
+ local t=tween:Create(o,TweenInfo.new(d,style or Enum.EasingStyle.Quart,Enum.EasingDirection.Out),props)
+ t:Play()
+ return t
+end
+local function box(p,x,y,w,h,c,r,kind)
+ local a=Instance.new(kind or "Frame")
+ a.Position=P(x,y) a.Size=P(w,h)
+ a.BorderSizePixel=0
+ if c then a.BackgroundColor3=tint(c) else a.BackgroundTransparency=1 end
+ if r then Instance.new("UICorner",a).CornerRadius=UDim.new(0,r) end
+ a.Parent=p
+ return a
+end
+local function txt(p,x,y,w,h,str,size,c,left)
+ local t=box(p,x,y,w,h,nil,nil,"TextLabel")
+ t.Font=Enum.Font.GothamBold
+ t.TextColor3=tint(c or ink)
+ t.TextSize=if gui.AbsoluteSize.Y<460 then math.min(size+3,math.max(size,22)) else size
+ t.Text=str t.TextWrapped=true
+ if left then t.TextXAlignment=Enum.TextXAlignment.Left end
+ return t
+end
+local function button(p,x,y,w,h,str,cb,c)
+ box(p,x,y+4,w,h,ink,12)
+ local a=box(p,x,y,w,h,c or yellow,12,"TextButton")
+ a.Name=str a.Text=str a.Font=Enum.Font.GothamBlack a.TextSize=if gui.AbsoluteSize.Y<460 then 20 else 18
+ a.TextColor3=tint(ink)
+ a.Activated:Connect(cb)
+ a.MouseEnter:Connect(function() move(a,.13,{Position=P(x,y-3)}) end)
+ a.MouseLeave:Connect(function() move(a,.13,{Position=P(x,y)}) end)
+ return a
+end
+local shade=Instance.new("ScreenGui")
+shade.Name="Shade"
+shade.ScreenInsets=Enum.ScreenInsets.None
+shade.ResetOnSpawn=false
+shade.DisplayOrder=-1
+shade.Parent=gui.Parent
+local bg=box(shade,0,0,0,0,ink)
+bg.Size=UDim2.fromScale(1,1)
+local canvas=box(gui,0,0,960,540)
+canvas.AnchorPoint=Vector2.new(.5,.5)
+canvas.Position=UDim2.fromScale(.5,.5)
+local scale=Instance.new("UIScale",canvas)
+local page=box(canvas,0,0,960,540)
+local function resize()
+ local size=gui.AbsoluteSize
+ scale.Scale=math.min(size.X/960,size.Y/540)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+resize()
+local s,guest,menu,reward,waiting
+local draw
+local function send(cmd,i)
+ if waiting then return end
+ waiting=true
+ remote:FireServer(cmd,i,s.rev)
+end
+local function nextAction() send("next") end
+local function open(m) menu=m draw() end
+local function pop(a)
+ local pos=a.Position
+ a.Position=pos+P(0,22)
+ move(a,.32,{Position=pos})
+end
+local function hud()
+ local bar=box(page,18,12,228,58,ink,14)
+ txt(bar,14,5,100,31,"$"..s.cash,24,yellow,true)
+ txt(bar,114,5,110,31,"LV "..O.level(s).."   "..(s.xp%100).." XP",14,paper)
+ box(bar,15,40,198,6,grey,3)
+ box(bar,15,40,1+197*(s.xp%100)/100,6,mint,3)
+ if s.stage=="Home" then button(page,778,13,162,48,"Upgrades",function() open("store") end,paper) end
+end
+local function store()
+ local f=box(page,155,4,650,529,paper,19)
+ pop(f)
+ txt(f,26,10,365,48,"Workshop upgrades",28,ink,true)
+ txt(f,402,10,130,48,"$"..s.cash,23,teal)
+ button(f,553,10,78,39,"Back",function() open() end,mint)
+ for i,v in O.items do
+  local y=61+(i-1)*65
+  box(f,24,y,602,2,"e3d5b8")
+  txt(f,26,y+4,417,30,v[1],20,ink,true)
+  txt(f,26,y+31,435,26,v[3],15,grey,true)
+  local can=O.buyable(s,i)
+  local text=if s.owned[i] then "Owned" elseif i>=3 and i<=5 and not s.owned[2] then "Shop only" elseif i==2 and O.level(s)<3 then "Lv 3 • $350" else "$"..v[2]
+  button(f,465,y+9,158,42,text,function() if can then send("buy",i) end end,can and yellow or "dddccb")
+ end
+end
+local function hatch()
+ local f=box(page,260,48,440,443,paper,24)
+ pop(f)
+ local title=txt(f,10,23,420,64,"Someone’s inside…",27,ink)
+ local egg=box(f,150,130,140,172,yellow,70)
+ for i=1,3 do box(egg,19+i*21,42+i%2*40,30,30,red,15) end
+ task.spawn(function()
+  for i=1,6 do
+   move(egg,.1,{Rotation=i%2==0 and 16 or -16})
+   task.wait(.11)
+  end
+  if not egg.Parent then return end
+  egg:Destroy()
+  local cat=box(f,136,158,168,134,yellow,55)
+  for _,x in {16,99} do box(cat,x,-8,53,53,yellow,8).Rotation=45 end
+  for _,x in {43,108} do box(cat,x,50,16,24,ink,8) end
+  box(cat,75,79,18,11,red,6)
+  move(cat,.46,{Position=P(136,119)},Enum.EasingStyle.Back)
+  title.Text="Meet Mochi!"
+  txt(f,15,274,410,44,"Your new helper earns $10 per pickup.",17,teal)
+  button(f,45,344,350,58,"Back to the bench",function() open() end)
+ end)
+end
+local function laptop()
+ local post=s.stage=="Home"
+ local f=box(page,189,79,582,382,ink,23)
+ if gui.AbsoluteSize.Y<460 then f.Position=P(131,41) Instance.new("UIScale",f).Scale=1.2 end
+ pop(f)
+ local paperSheet=box(f,12,12,558,340,paper,14)
+ txt(f,32,23,400,38,post and "LOCAL LISTINGS   /   NEW" or "INBOX   /   "..O.job(s)[1]:upper(),16,teal,true)
+ button(f,472,24,75,36,"Back",function() open() end,mint)
+ txt(f,32,87,510,52,post and "Phone repairs from $95" or "Your phone is ready!",30,ink,true)
+ local str=if post then "Screens, batteries, charging ports and more.\nDrop off your phone at my "..(s.owned[2] and "shop." or "home workshop.") else "Hi "..O.job(s)[1]..", your "..O.job(s)[4].." passed the final test.\nYou can pick it up today. Total due: $"..O.pay(s).."."
+ txt(f,32,142,510,87,str,19,grey,true)
+ button(f,31,267,520,57,post and "Post listing" or "Send message",function() menu=nil nextAction() end)
+ box(f,245,362,92,6,grey,3)
+end
+local hints={
+ Heat="Hold and sweep over every orange strip. Missed spots stay stuck.",
+ Lift="Lift the glass with the suction cup.",
+ Unscrew="Remove the four shield screws.",
+ Disconnect="Unplug the battery before touching the board.",
+ Desolder="Hold the iron on each old joint.",
+ Solder="Hold the iron on all three new pads.",
+ Transfer="Move the camera, board and battery to the new shell.",
+ Replace="Tap the marked part to swap it for a new one.",
+ Reconnect="Snap the battery flex back in.",
+ Tighten="Secure the shield screws.",
+ Seal="Press down all four edges.",
+ Test="Power on and run diagnostics.",
+}
+local heat,press,targets,progress,tool,caption
+local function repair()
+ local job=O.job(s)
+ local steps=O.steps(s)
+ local name,n=unpack(steps[s.step])
+ local f=box(page,96,7,768,526,"153c47",26)
+ for i=0,18 do box(f,18+i*21,23,1,480,"1a4953") end
+ for i=0,22 do box(f,18,23+i*21,382,1,"1a4953") end
+ local ticket=box(f,426,25,318,476,paper,17)
+ txt(ticket,21,16,282,32,"#"..string.format("%03d",s.count+1).."    /    "..job[4]:upper(),16,teal,true)
+ txt(ticket,21,50,278,64,job[2],25,ink,true)
+ for i=1,#steps do box(ticket,21+(i-1)*276/#steps,121,276/#steps-3,6,i<=s.step and teal or "d7d6c1",3) end
+ txt(ticket,21,148,280,32,"STEP "..s.step.." OF "..#steps,15,grey,true)
+ txt(ticket,20,179,285,55,name=="Heat" and "Soften glue" or name,32,ink,true)
+ txt(ticket,21,240,275,91,hints[name],19,grey,true)
+ caption=txt(ticket,20,351,278,52,"",22,teal,true)
+ txt(ticket,21,413,280,41,job[1].."   /   $"..O.pay(s),18,ink,true)
+ local phone=box(f,81,24,244,478,"090f1e",36)
+ local glass=name=="Heat" or name=="Lift" or name=="Seal" or name=="Test"
+ local inside=box(phone,10,10,224,458,glass and "3d5282" or "708097",29)
+ if glass then
+  local g=Instance.new("UIGradient",inside)
+  g.Color=ColorSequence.new(tint("f39475"),tint("4351ad")) g.Rotation=62
+  inside.BackgroundColor3=tint("ffffff")
+  box(phone,79,14,86,20,ink,12)
+  txt(phone,10,69,224,64,"09:41",43,paper)
+  if s.step<=2 and job[3]~="Display" then
+   local faults={Battery="2% remaining",["USB port"]="Charger offline",["Front camera"]="Camera error",Housing="Case damage",Speaker="No audio",["Power flex"]="Key jammed"}
+   local warning=box(phone,42,177,160,65,ink,12)
+   txt(warning,4,0,152,65,faults[job[3]],16,paper)
+  end
+  if s.count%#O.jobs==0 and s.step<=2 then
+   for i=1,10 do
+    local angle=i*2.4
+    local d=40+i*6
+    local x,y=112+math.cos(angle)*d,254+math.sin(angle)*d
+    box(phone,(112+x-d)/2,(254+y)/2,d,1,paper).Rotation=math.deg(angle)
+    local r=angle+math.sin(i)*.8
+    box(phone,x-12+math.cos(r)*12,y+math.sin(r)*12,25,1,paper).Rotation=math.deg(r)
+    if i%2==0 then box(phone,x-8+math.cos(r-1)*8,y+math.sin(r-1)*8,17,1,paper).Rotation=math.deg(r-1) end
+   end
+  end
+ else
+  box(phone,18,22,208,426,"18494c",20)
+  for i=1,6 do for j=1,3 do box(phone,26+i*26,23+j*26,19,19,ink,3) end end
+  for i=1,3 do
+   box(phone,25,22+i*32,33,33,grey,16)
+   box(phone,30,27+i*32,23,23,ink,12)
+   box(phone,36,31+i*32,8,8,"749bb9",4)
+  end
+  local bat=box(phone,30,173,150,211,ink,9)
+  txt(bat,5,42,140,90,"+\nLi-ion",22,paper)
+  for j=1,8 do box(bat,20,145+j*3,110,1,grey) end
+  box(phone,181,177,29,196,red,4)
+  box(phone,169,162,46,21,yellow,3)
+  box(phone,32,393,178,44,ink,9)
+  box(phone,95,427,54,25,grey,5)
+  for i=1,3 do box(phone,56+i*31,407,13,15,yellow,3) end
+ end
+ targets={} heat={}
+ local function target(i,x,y,w,h,str)
+  local a=box(phone,x,y,w,h,red,math.min(14,w/2,h/2),"TextButton")
+  if name=="Heat" then
+   local side=i<=10
+   local mark=box(a,side and (i<=5 and 5 or 20) or 11,side and 7 or (i<=12 and 6 or 21),side and 8 or 64,side and 62 or 8,red,4)
+   mark.Name="Adhesive"
+   a.BackgroundTransparency=1
+  end
+  a.Name="Pad"..i a.Text=str or "" a.Font=Enum.Font.GothamBlack a.TextSize=if gui.AbsoluteSize.Y<460 then 20 else 18 a.TextColor3=tint(ink) a.AutoButtonColor=false
+  targets[i]=a
+  if name~="Heat" and name~="Solder" and name~="Desolder" then
+   a.Activated:Connect(function()
+    if not table.find(s.done,i) then
+     if name=="Tighten" or name=="Unscrew" then move(a,.19,{Rotation=225})
+     elseif name=="Lift" then move(phone,.2,{Position=P(81,-510),Rotation=-9}) task.wait(.21)
+     elseif name=="Test" then a.Text="PASS" a.BackgroundColor3=tint(mint) task.wait(.42)
+     elseif name=="Replace" then
+      if a:GetAttribute("Busy") then return end
+      a:SetAttribute("Busy",true)
+      move(a,.2,{Position=P(x-80,y-46),Rotation=-14,BackgroundTransparency=1,TextTransparency=1})
+      task.wait(.21)
+      a.Position=P(x+82,y-65) a.Rotation=14
+      a.BackgroundColor3=tint(mint)
+      move(a,.33,{Position=P(x,y),Rotation=0,BackgroundTransparency=0,TextTransparency=0})
+      task.wait(.4)
+     end
+     send("hit",i)
+    end
+   end)
+  end
+ end
+ if name=="Heat" then
+  for i=1,5 do for k=0,1 do target(i+5*k,1+209*k,43+(i-1)*79,33,76) end end
+  for i=1,2 do for k=0,1 do target(10+i+k*2,34+(i-1)*89,4+435*k,86,34) end end
+ elseif name=="Seal" then
+  target(1,28,3,188,44) target(2,28,431,188,44) target(3,0,52,43,374) target(4,201,52,43,374)
+ elseif name=="Unscrew" or name=="Tighten" then
+  for i=0,3 do target(i+1,9+i%2*178,18+math.floor(i/2)*380,48,48,"+") end
+ elseif name=="Solder" or name=="Desolder" then
+  for i=1,3 do target(i,11+i*44,397,41,44,"•") end
+ elseif name=="Transfer" then target(1,22,44,45,95,"1") target(2,82,45,118,95,"2") target(3,33,173,144,209,"3")
+ elseif name=="Disconnect" or name=="Reconnect" then target(1,148,148,76,50,"Flex")
+ elseif name=="Replace" then
+  local loc=({Display={29,196,186,65},Battery={30,173,150,211},["USB port"]={66,402,116,51},["Front camera"]={47,24,156,56},Housing={36,182,171,66},Speaker={38,388,142,49},["Power flex"]={176,195,50,140}})[job[3]]
+  target(1,loc[1],loc[2],loc[3],loc[4],job[3]=="Power flex" and "Key" or job[3])
+ else target(1,57,205,130,73,name=="Test" and "Power" or "Lift") end
+ tool=box(page,0,0,92,24,ink,7) tool.Visible=false tool.Active=false
+ if name=="Solder" or name=="Desolder" then
+  box(tool,-17,10,22,5,"bcc6d9",2)
+  box(tool,-20,9,7,7,yellow,4)
+ else
+  box(tool,-17,5,22,14,"bbc7d3",3)
+  box(tool,48,18,22,40,ink,5).Rotation=-12
+ end
+ box(tool,20,0,48,24,yellow,5)
+ progress=function()
+  caption.Text=if n==1 then "Tap orange to continue" else #s.done.." / "..n.." complete"
+  for _,i in s.done do
+   local a=targets[i]
+   local mark=a:FindFirstChild("Adhesive") or a
+   mark.BackgroundColor3=tint(mint)
+   a.Text=if a:FindFirstChild("Adhesive") then "" else "✓"
+  end
+ end
+ progress()
+end
+local function home()
+ local stage=s.stage
+ local j=O.job(s)
+ local action={Home="Open computer",Dropoff="Take phone",Ready="Open inbox",Collect="Collect  $"..O.pay(s)}
+ local title={Home=s.owned[2] and "Your shop" or "Home workshop",Arriving=j[1].." is on the way",Dropoff=j[1].."  /  "..j[2],Ready="Repair complete",Returning="Pickup in progress",Collect=j[1].." is here"}
+ local sub={Home="Post a listing to find your next customer.",Arriving="Listing matched  •  "..j[4],Dropoff=j[6],Ready="Let "..j[1].." know the phone is ready.",Returning=j[1].." got your message.",Collect="Hand over the "..j[4].." and get paid."}
+ local f=box(page,110,419,740,107,paper,18)
+ pop(f)
+ txt(f,23,9,470,38,title[stage],24,ink,true)
+ txt(f,23,45,465,50,sub[stage],16,grey,true)
+ if action[stage] then
+  button(f,505,22,215,60,action[stage],function()
+   if stage=="Home" or stage=="Ready" then open("desktop") else nextAction() end
+  end)
+ else txt(f,510,26,210,50,"•••",33,teal) end
+ if reward then
+  local a=box(page,312,18,336,52,mint,14)
+  txt(a,0,0,336,52,reward,20,ink)
+  pop(a) reward=nil
+  task.delay(3,function() if a.Parent then a:Destroy() end end)
+ end
+end
+draw=function()
+ page:ClearAllChildren()
+ progress=nil targets=nil tool=nil
+ bg.BackgroundTransparency=if menu or s.stage=="Repair" then .19 else 1
+ if menu=="hatch" then hatch() elseif menu=="store" then store() elseif menu=="desktop" then laptop()
+ elseif s.stage=="Repair" then repair() else hud() home() end
+end
+remote.OnClientEvent:Connect(function(new)
+ local prev=s
+ s=new waiting=false
+ if prev and not prev.owned[6] and s.owned[6] then menu="hatch" end
+ if prev and s.stage=="Repair" and prev.stage=="Repair" and prev.step==s.step then progress() return end
+ if prev and s.count>prev.count then reward="+$"..(s.cash-prev.cash).."    +"..(s.xp-prev.xp).." XP" end
+ if not guest or (prev and prev.stage=="Home" and s.stage=="Home") or (s.stage=="Arriving") then guest=W.build(s.owned,s.count) end
+ if not prev or prev.stage~=s.stage then
+  if s.stage~="Home" or prev then guest(s.stage) end
+ end
+ draw()
+end)
+input.InputBegan:Connect(function(i)
+ if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then press=i end
+end)
+input.InputEnded:Connect(function(i) if press==i then press=nil end end)
+run.RenderStepped:Connect(function(dt)
+ if not tool then return end
+ tool.Visible=false
+ if not press or not s or not targets then return end
+ local name=O.steps(s)[s.step][1]
+ if name~="Heat" and name~="Solder" and name~="Desolder" then return end
+ local pos=if press.UserInputType==Enum.UserInputType.Touch then Vector2.new(press.Position.X,press.Position.Y) else input:GetMouseLocation()
+ if press.UserInputType~=Enum.UserInputType.Touch then pos-=game:GetService("GuiService"):GetGuiInset() end
+ local localPos=(pos-page.AbsolutePosition)/scale.Scale
+ tool.Position=P(localPos.X+18,localPos.Y-12) tool.Visible=true
+ for i,a in targets do
+  local d=pos-a.AbsolutePosition
+  if d.X>=-3 and d.Y>=-3 and d.X<=a.AbsoluteSize.X+3 and d.Y<=a.AbsoluteSize.Y+3 and not table.find(s.done,i) then
+   heat[i]=math.min(1,(heat[i] or 0)+dt/(name=="Heat" and (s.owned[1] and .15 or .25) or .5))
+   local mark=a:FindFirstChild("Adhesive") or a
+   mark.BackgroundColor3=tint(red):Lerp(tint(yellow),heat[i])
+   if heat[i]>=1 and not waiting then send("hit",i) end
+   break
+  end
+ end
+end)
+W.camera()
+workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(W.camera)
+pl.CharacterAdded:Connect(function() task.defer(W.camera) end)
+task.delay(1,W.camera)
+remote:FireServer("sync")
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="9">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="NeedsPivotMigration">false</bool>
+      <bool name="StreamingEnabled">false</bool>
+    </Properties>
+    <Item class="SpawnLocation" referent="10">
+      <Properties>
+        <string name="Name">SpawnLocation</string>
+        <bool name="Anchored">true</bool>
+        <Vector3 name="size">
+          <X>30</X>
+          <Y>1</Y>
+          <Z>30</Z>
+        </Vector3>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>
