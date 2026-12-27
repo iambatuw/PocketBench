@@ -7,7 +7,7 @@ local run=game:GetService("RunService")
 local input=game:GetService("UserInputService")
 local tween=game:GetService("TweenService")
 local P=UDim2.fromOffset
-local ink,paper,yellow,teal,mint,red,grey="18243b","fff5dc","ffc143","076e71","78efd0","ff784d","496078"
+local ink,paper,yellow,teal,mint,red,grey="102525","fcf5e5","ffac55","126056","88e3ba","ff773e","445c5a"
 pcall(function() game.StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false) end)
 local gui=Instance.new("ScreenGui")
 gui.Name="PocketBench"
@@ -129,15 +129,17 @@ local function hatch()
 end
 local function laptop()
  local post=s.stage=="Home"
- local f=box(page,189,79,582,382,ink,23)
+ local f=box(page,189,79,582,382,ink,17)
  if gui.AbsoluteSize.Y<460 then f.Position=P(131,41) Instance.new("UIScale",f).Scale=1.2 end
  pop(f)
  local paperSheet=box(f,12,12,558,340,paper,14)
+ box(f,32,72,518,1,"d4cdbd")
  txt(f,32,23,400,38,post and "LOCAL LISTINGS   /   NEW" or "INBOX   /   "..O.job(s)[1]:upper(),16,teal,true)
  button(f,472,24,75,36,"Back",function() open() end,mint)
  txt(f,32,87,510,52,post and "Phone repairs from $95" or "Your phone is ready!",30,ink,true)
  local str=if post then "Screens, batteries, charging ports and more.\nDrop off your phone at my "..(s.owned[2] and "shop." or "home workshop.") else "Hi "..O.job(s)[1]..", your "..O.job(s)[4].." passed the final test.\nYou can pick it up today. Total due: $"..O.pay(s).."."
  txt(f,32,142,510,87,str,19,grey,true)
+ txt(f,32,224,510,24,post and "MILL STREET    /    LOCAL PICKUP" or "DELIVERY    /    DIRECT MESSAGE",14,teal,true)
  button(f,31,267,520,57,post and "Post listing" or "Send message",function() menu=nil nextAction() end)
  box(f,245,362,92,6,grey,3)
 end
@@ -160,10 +162,12 @@ local function repair()
  local job=O.job(s)
  local steps=O.steps(s)
  local name,n=unpack(steps[s.step])
- local f=box(page,96,7,768,526,"153c47",26)
- for i=0,18 do box(f,18+i*21,23,1,480,"1a4953") end
- for i=0,22 do box(f,18,23+i*21,382,1,"1a4953") end
- local ticket=box(f,426,25,318,476,paper,17)
+ local f=box(page,96,7,768,526,"132f32",26)
+ for i=0,18 do box(f,18+i*21,23,1,480,"204144") end
+ for i=0,22 do box(f,18,23+i*21,382,1,"204144") end
+ local ticket=box(f,426,25,318,476,paper,8)
+ for j=1,16 do box(ticket,6+(j-1)*19,469,12,12,"132f32",6) end
+ box(ticket,21,345,276,1,"c6cabd")
  txt(ticket,21,16,282,32,"#"..string.format("%03d",s.count+1).."    /    "..job[4]:upper(),16,teal,true)
  txt(ticket,21,50,278,64,job[2],25,ink,true)
  for i=1,#steps do box(ticket,21+(i-1)*276/#steps,121,276/#steps-3,6,i<=s.step and teal or "d7d6c1",3) end
@@ -174,13 +178,9 @@ local function repair()
  txt(ticket,21,413,280,41,job[1].."   /   $"..O.pay(s),18,ink,true)
  local phone=box(f,81,24,244,478,"090f1e",36)
  local glass=name=="Heat" or name=="Lift" or name=="Seal" or name=="Test"
- local inside=box(phone,10,10,224,458,glass and "3d5282" or "708097",29)
+ phone.BackgroundTransparency=1
+ local view=W.device(phone,glass)
  if glass then
-  local g=Instance.new("UIGradient",inside)
-  g.Color=ColorSequence.new(tint("f39475"),tint("4351ad")) g.Rotation=62
-  inside.BackgroundColor3=tint("ffffff")
-  box(phone,79,14,86,20,ink,12)
-  txt(phone,10,69,224,64,"09:41",43,paper)
   if s.step<=2 and job[3]~="Display" then
    local faults={Battery="2% remaining",["USB port"]="Charger offline",["Front camera"]="Camera error",Housing="Case damage",Speaker="No audio",["Power flex"]="Key jammed"}
    local warning=box(phone,42,177,160,65,ink,12)
@@ -189,34 +189,24 @@ local function repair()
   if s.count%#O.jobs==0 and s.step<=2 then
    for i=1,10 do
     local angle=i*2.4
-    local d=40+i*6
-    local x,y=112+math.cos(angle)*d,254+math.sin(angle)*d
-    box(phone,(112+x-d)/2,(254+y)/2,d,1,paper).Rotation=math.deg(angle)
+    local d=35+i*5
+    local x,y=122+math.cos(angle)*d,254+math.sin(angle)*d
+    box(phone,(122+x-d)/2,(254+y)/2,d,1,paper).Rotation=math.deg(angle)
     local r=angle+math.sin(i)*.8
     box(phone,x-12+math.cos(r)*12,y+math.sin(r)*12,25,1,paper).Rotation=math.deg(r)
     if i%2==0 then box(phone,x-8+math.cos(r-1)*8,y+math.sin(r-1)*8,17,1,paper).Rotation=math.deg(r-1) end
    end
   end
- else
-  box(phone,18,22,208,426,"18494c",20)
-  for i=1,6 do for j=1,3 do box(phone,26+i*26,23+j*26,19,19,ink,3) end end
-  for i=1,3 do
-   box(phone,25,22+i*32,33,33,grey,16)
-   box(phone,30,27+i*32,23,23,ink,12)
-   box(phone,36,31+i*32,8,8,"749bb9",4)
-  end
-  local bat=box(phone,30,173,150,211,ink,9)
-  txt(bat,5,42,140,90,"+\nLi-ion",22,paper)
-  for j=1,8 do box(bat,20,145+j*3,110,1,grey) end
-  box(phone,181,177,29,196,red,4)
-  box(phone,169,162,46,21,yellow,3)
-  box(phone,32,393,178,44,ink,9)
-  box(phone,95,427,54,25,grey,5)
-  for i=1,3 do box(phone,56+i*31,407,13,15,yellow,3) end
  end
  targets={} heat={}
  local function target(i,x,y,w,h,str)
   local a=box(phone,x,y,w,h,red,math.min(14,w/2,h/2),"TextButton")
+  if name~="Heat" then
+   local edge=Instance.new("UIStroke",a)
+   edge.Color=tint(yellow) edge.Thickness=2 edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+   if name=="Replace" or name=="Transfer" then a.BackgroundTransparency=.44 end
+   if name=="Tighten" or name=="Unscrew" then a.BackgroundTransparency=.35 a.UICorner.CornerRadius=UDim.new(1,0) end
+  end
   if name=="Heat" then
    local side=i<=10
    local mark=box(a,side and (i<=5 and 5 or 20) or 11,side and 7 or (i<=12 and 6 or 21),side and 8 or 64,side and 62 or 8,red,4)
@@ -229,17 +219,18 @@ local function repair()
    a.Activated:Connect(function()
     if not table.find(s.done,i) then
      if name=="Tighten" or name=="Unscrew" then move(a,.19,{Rotation=225})
-     elseif name=="Lift" then move(phone,.2,{Position=P(81,-510),Rotation=-9}) task.wait(.21)
+     elseif name=="Lift" then
+      if a:GetAttribute("Busy") then return end
+      a:SetAttribute("Busy",true)
+      for _,v in phone:GetChildren() do if v:IsA("GuiObject") and v~=view then v.Visible=false end end
+      W.lift(view)
      elseif name=="Test" then a.Text="PASS" a.BackgroundColor3=tint(mint) task.wait(.42)
      elseif name=="Replace" then
       if a:GetAttribute("Busy") then return end
       a:SetAttribute("Busy",true)
-      move(a,.2,{Position=P(x-80,y-46),Rotation=-14,BackgroundTransparency=1,TextTransparency=1})
-      task.wait(.21)
-      a.Position=P(x+82,y-65) a.Rotation=14
-      a.BackgroundColor3=tint(mint)
-      move(a,.33,{Position=P(x,y),Rotation=0,BackgroundTransparency=0,TextTransparency=0})
-      task.wait(.4)
+      a.Visible=false
+      W.swap(view,job[3])
+      task.wait(.05)
      end
      send("hit",i)
     end
@@ -252,24 +243,16 @@ local function repair()
  elseif name=="Seal" then
   target(1,28,3,188,44) target(2,28,431,188,44) target(3,0,52,43,374) target(4,201,52,43,374)
  elseif name=="Unscrew" or name=="Tighten" then
-  for i=0,3 do target(i+1,9+i%2*178,18+math.floor(i/2)*380,48,48,"+") end
+  for i=0,3 do target(i+1,2+i%2*194,30+math.floor(i/2)*371,45,45,"+") end
  elseif name=="Solder" or name=="Desolder" then
-  for i=1,3 do target(i,11+i*44,397,41,44,"•") end
- elseif name=="Transfer" then target(1,22,44,45,95,"1") target(2,82,45,118,95,"2") target(3,33,173,144,209,"3")
- elseif name=="Disconnect" or name=="Reconnect" then target(1,148,148,76,50,"Flex")
+  for i=1,3 do target(i,36+i*43,411,40,42,"•") end
+ elseif name=="Transfer" then target(1,22,44,45,95,"1") target(2,82,45,118,95,"2") target(3,26,168,132,218,"3")
+ elseif name=="Disconnect" or name=="Reconnect" then target(1,146,132,71,47,"Flex")
  elseif name=="Replace" then
-  local loc=({Display={29,196,186,65},Battery={30,173,150,211},["USB port"]={66,402,116,51},["Front camera"]={47,24,156,56},Housing={36,182,171,66},Speaker={38,388,142,49},["Power flex"]={176,195,50,140}})[job[3]]
+  local loc=({Display={29,196,186,65},Battery={26,168,132,218},["USB port"]={66,402,116,51},["Front camera"]={90,14,115,55},Housing={36,182,171,66},Speaker={25,398,102,47},["Power flex"]={176,195,50,140}})[job[3]]
   target(1,loc[1],loc[2],loc[3],loc[4],job[3]=="Power flex" and "Key" or job[3])
  else target(1,57,205,130,73,name=="Test" and "Power" or "Lift") end
- tool=box(page,0,0,92,24,ink,7) tool.Visible=false tool.Active=false
- if name=="Solder" or name=="Desolder" then
-  box(tool,-17,10,22,5,"bcc6d9",2)
-  box(tool,-20,9,7,7,yellow,4)
- else
-  box(tool,-17,5,22,14,"bbc7d3",3)
-  box(tool,48,18,22,40,ink,5).Rotation=-12
- end
- box(tool,20,0,48,24,yellow,5)
+ if name=="Solder" or name=="Desolder" or name=="Heat" then tool=W.tool(page,name=="Heat") end
  progress=function()
   caption.Text=if n==1 then "Tap orange to continue" else #s.done.." / "..n.." complete"
   for _,i in s.done do
@@ -287,7 +270,8 @@ local function home()
  local action={Home="Open computer",Dropoff="Take phone",Ready="Open inbox",Collect="Collect  $"..O.pay(s)}
  local title={Home=s.owned[2] and "Your shop" or "Home workshop",Arriving=j[1].." is on the way",Dropoff=j[1].."  /  "..j[2],Ready="Repair complete",Returning="Pickup in progress",Collect=j[1].." is here"}
  local sub={Home="Post a listing to find your next customer.",Arriving="Listing matched  •  "..j[4],Dropoff=j[6],Ready="Let "..j[1].." know the phone is ready.",Returning=j[1].." got your message.",Collect="Hand over the "..j[4].." and get paid."}
- local f=box(page,110,419,740,107,paper,18)
+ local f=box(page,110,419,740,107,paper,13)
+ box(f,0,13,6,81,teal,3)
  pop(f)
  txt(f,23,9,470,38,title[stage],24,ink,true)
  txt(f,23,45,465,50,sub[stage],16,grey,true)
@@ -335,7 +319,7 @@ run.RenderStepped:Connect(function(dt)
  local pos=if press.UserInputType==Enum.UserInputType.Touch then Vector2.new(press.Position.X,press.Position.Y) else input:GetMouseLocation()
  if press.UserInputType~=Enum.UserInputType.Touch then pos-=game:GetService("GuiService"):GetGuiInset() end
  local localPos=(pos-page.AbsolutePosition)/scale.Scale
- tool.Position=P(localPos.X+18,localPos.Y-12) tool.Visible=true
+ tool.Position=P(localPos.X-8,localPos.Y-34) tool.Visible=true
  for i,a in targets do
   local d=pos-a.AbsolutePosition
   if d.X>=-3 and d.Y>=-3 and d.X<=a.AbsoluteSize.X+3 and d.Y<=a.AbsoluteSize.Y+3 and not table.find(s.done,i) then

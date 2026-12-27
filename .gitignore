@@ -2,3 +2,9 @@
 *.rbxl.lock
 *.rbxlx.lock
 /graphify-out/
+/art/*.bin
+/art/*.b64
+/art/*.blend1
+/art/log.txt
+/docs/newarrival.jpg
+/docs/newheat.jpg

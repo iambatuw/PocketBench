@@ -1,5 +1,5 @@
 {
-  "name": "PocketBench",
+  "name": "MillStreet",
   "tree": {
     "$className": "DataModel",
     "Workspace": {
@@ -32,6 +32,12 @@
       },
       "Workshop": {
         "$path": "src/Workshop.luau"
+      },
+      "Assets": {
+        "$path": "src/Assets"
+      },
+      "Mill": {
+        "$path": "src/Mill.luau"
       }
     },
     "ServerScriptService": {
